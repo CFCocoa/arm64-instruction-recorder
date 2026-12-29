@@ -1,0 +1,40 @@
+name: Record
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Another seed gives other instructions and values
+        default: "1"
+      scale:
+        description: Factor for the number of cases
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Processor
+        run: |
+          sysctl machdep.cpu.brand_string hw.model hw.ncpu hw.memsize kern.osversion
+          sysctl hw.optional.arm
+      - name: Build
+        run: clang -arch arm64 -O2 -Wall -Wextra recorder.c state.S -o recorder
+      - name: Record
+        env:
+          SEED: ${{ inputs.seed }}
+          SCALE: ${{ inputs.scale }}
+        run: |
+          mkdir results
+          ./recorder -l | xargs -P 3 -n 1 ./recorder -s "$SEED" -n "$SCALE" -o results
+          du -sh results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: results
+          retention-days: 90
